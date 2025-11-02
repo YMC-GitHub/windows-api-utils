@@ -1,0 +1,49 @@
+[package]
+name = "windows-api-utils"
+version = "0.1.0"
+edition = "2021"
+description = "Windows API utilities for coordinate conversion, bit operations, and message parameter handling with feature gating"
+authors = ["YeMiancheng <ymc.github@gmail.com>"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/ymc-github/windows-api-utils"
+keywords = ["windows", "coordinates", "messages", "utilities"]
+categories = ["api-bindings", "os", "no-std", "encoding"]
+readme = "README.md"
+documentation = "https://docs.rs/windows-api-utils"
+
+[features]
+default = ["coordinates", "messages", "std"]  # 默认包含常用功能
+coordinates = []      # 坐标转换功能
+bit-ops = []          # 位操作功能  
+messages = []         # 消息处理功能
+serde = ["dep:serde"] # 序列化支持
+std = ["thiserror"]   # std support with thiserror
+
+# 全功能包
+full = ["coordinates", "bit-ops", "messages", "serde", "std"]
+
+# 最小包
+minimal = []
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"], optional = true }
+thiserror = { version = "1.0", optional = true }
+
+[dev-dependencies]
+serde_json = "1.0"
+
+[[example]]
+name = "coordinates_demo"
+required-features = ["coordinates"]
+
+[[example]]
+name = "bit_ops_demo"
+required-features = ["bit-ops"]
+
+[[example]]
+name = "messages_demo" 
+required-features = ["messages"]
+
+[[example]]
+name = "full_demo"
+required-features = ["full"]
