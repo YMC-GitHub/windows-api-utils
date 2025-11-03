@@ -7,6 +7,10 @@ cargo clippy -- -D warnings > src_lint_log.txt 2>&1
 cargo clippy --all-features -- -D warnings > src_lint_log.txt 2>&1
 
 cargo test --all-features > src_test_log.txt 2>&1
+# cargo test --features "windows-interop,messages"  > src_test_log.txt 2>&1
+# cargo test --features "windows-interop,messages,bit-ops,coordinates"
+
+
 cargo doc --no-deps --all-features > src_docgen_log.txt 2>&1
 cargo package --allow-dirty > src_pack_log.txt 2>&1
 cargo publish --dry-run --registry crates-io --allow-dirty > src_publish_log.txt 2>&1
