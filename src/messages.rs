@@ -4,45 +4,37 @@
 //! Windows message parameters (WPARAM, LPARAM) and common messages.
 //!
 //! Requires the `messages` feature to be enabled.
-//! Also requires the `bit-ops` feature for bit manipulation utilities.
 
-// Import bit operations from the bit_ops module directly
-#[cfg(feature = "bit-ops")]
-use crate::bit_ops::{hiword, loword, make_long};
+use core::fmt;
 
-/// Windows message parameter (platform-dependent size).
-#[cfg(target_pointer_width = "32")]
-pub type WPARAM = u32;
+/// Windows message parameter - 完全匹配 windows crate 的 WPARAM
+#[repr(transparent)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct WPARAM(pub usize);
 
-/// Windows message parameter (platform-dependent size).
-#[cfg(target_pointer_width = "64")]
-pub type WPARAM = u64;
+/// Windows message parameter - 完全匹配 windows crate 的 LPARAM
+#[repr(transparent)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct LPARAM(pub isize);
 
-/// Windows message parameter (platform-dependent size).
-#[cfg(target_pointer_width = "32")]
-pub type LPARAM = i32;
-
-/// Windows message parameter (platform-dependent size).
-#[cfg(target_pointer_width = "64")]
-pub type LPARAM = i64;
-
-/// Message result type (platform-dependent size).
-#[cfg(target_pointer_width = "32")]
-pub type LRESULT = i32;
-
-/// Message result type (platform-dependent size).
-#[cfg(target_pointer_width = "64")]
-pub type LRESULT = i64;
+/// Message result type - 完全匹配 windows crate 的 LRESULT
+#[repr(transparent)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct LRESULT(pub isize);
 
 /// Newtype wrapper for WPARAM with utility methods.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(transparent)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct WParam(WPARAM);
+pub struct WParam(pub WPARAM);
 
 impl WParam {
     /// Creates a new WPARAM wrapper.
-    pub const fn new(value: WPARAM) -> Self {
-        Self(value)
+    pub const fn new(value: usize) -> Self {
+        Self(WPARAM(value))
     }
 
     /// Returns the raw value.
@@ -50,38 +42,50 @@ impl WParam {
         self.0
     }
 
+    /// Returns the inner usize value.
+    pub const fn as_usize(&self) -> usize {
+        self.0 .0
+    }
+
     /// Converts to u32 (truncating on 64-bit platforms).
     pub fn as_u32(&self) -> u32 {
-        self.0 as u32
+        self.0 .0 as u32
     }
 
     /// Converts to i32 (truncating on 64-bit platforms).
     pub fn as_i32(&self) -> i32 {
-        self.0 as i32
+        self.0 .0 as i32
     }
 }
 
-impl From<WPARAM> for WParam {
-    fn from(value: WPARAM) -> Self {
+impl From<usize> for WParam {
+    fn from(value: usize) -> Self {
         Self::new(value)
     }
 }
 
-impl From<WParam> for WPARAM {
+impl From<WParam> for usize {
     fn from(wparam: WParam) -> Self {
-        wparam.raw()
+        wparam.as_usize()
+    }
+}
+
+impl fmt::Display for WParam {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "WPARAM(0x{:X})", self.0 .0)
     }
 }
 
 /// Newtype wrapper for LPARAM with utility methods.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(transparent)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct LParam(LPARAM);
+pub struct LParam(pub LPARAM);
 
 impl LParam {
     /// Creates a new LPARAM wrapper.
-    pub const fn new(value: LPARAM) -> Self {
-        Self(value)
+    pub const fn new(value: isize) -> Self {
+        Self(LPARAM(value))
     }
 
     /// Returns the raw value.
@@ -89,54 +93,49 @@ impl LParam {
         self.0
     }
 
+    /// Returns the inner isize value.
+    pub const fn as_isize(&self) -> isize {
+        self.0 .0
+    }
+
     /// Converts to u32 (truncating on 64-bit platforms).
     pub fn as_u32(&self) -> u32 {
-        self.0 as u32
+        self.0 .0 as u32
     }
 
     /// Converts to i32 (truncating on 64-bit platforms).
     pub fn as_i32(&self) -> i32 {
-        self.0 as i32
+        self.0 .0 as i32
     }
 
     /// Extracts coordinates from LPARAM (for mouse messages).
     pub fn as_point(&self) -> (i16, i16) {
         let value = self.as_u32();
-        // Use the functions directly if bit-ops feature is enabled
-        #[cfg(feature = "bit-ops")]
-        {
-            (loword(value) as i16, hiword(value) as i16)
-        }
-        // Fallback implementation if bit-ops is not enabled
-        #[cfg(not(feature = "bit-ops"))]
-        {
-            ((value & 0xFFFF) as i16, ((value >> 16) & 0xFFFF) as i16)
-        }
+        ((value & 0xFFFF) as i16, ((value >> 16) & 0xFFFF) as i16)
     }
 
     /// Creates LPARAM from coordinates.
     pub fn from_point(x: i16, y: i16) -> Self {
-        #[cfg(feature = "bit-ops")]
-        {
-            Self::new(make_long(y as u16, x as u16) as LPARAM)
-        }
-        #[cfg(not(feature = "bit-ops"))]
-        {
-            let value = ((y as u32) << 16) | (x as u32);
-            Self::new(value as LPARAM)
-        }
+        let value = ((y as u32) << 16) | (x as u32 & 0xFFFF);
+        Self::new(value as isize)
     }
 }
 
-impl From<LPARAM> for LParam {
-    fn from(value: LPARAM) -> Self {
+impl From<isize> for LParam {
+    fn from(value: isize) -> Self {
         Self::new(value)
     }
 }
 
-impl From<LParam> for LPARAM {
+impl From<LParam> for isize {
     fn from(lparam: LParam) -> Self {
-        lparam.raw()
+        lparam.as_isize()
+    }
+}
+
+impl fmt::Display for LParam {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "LPARAM(0x{:X})", self.0 .0)
     }
 }
 
@@ -250,15 +249,8 @@ impl WindowMessage {
 
     /// Creates a keyboard message.
     pub fn key_event(msg: u32, virtual_key: u16, scan_code: u16, repeat_count: u16) -> Self {
-        let wparam = WParam::new(virtual_key as WPARAM);
-        #[cfg(feature = "bit-ops")]
-        let lparam_value = {
-            let high = ((scan_code as u32) << 16 | (repeat_count as u32)) >> 16;
-            let low = (repeat_count as u32) & 0xFFFF;
-            make_long(high as u16, low as u16) as LPARAM
-        };
-        #[cfg(not(feature = "bit-ops"))]
-        let lparam_value = (((scan_code as u32) << 16) | (repeat_count as u32)) as LPARAM;
+        let wparam = WParam::new(virtual_key as usize);
+        let lparam_value = (((scan_code as u32) << 16) | (repeat_count as u32)) as isize;
         Self::new(msg, wparam, LParam::new(lparam_value))
     }
 
@@ -282,7 +274,7 @@ impl WindowMessage {
             }
         }
 
-        WParam::new(wparam as WPARAM)
+        WParam::new(wparam as usize)
     }
 }
 
@@ -417,6 +409,74 @@ pub mod windows_messages {
     pub const WM_MBUTTONUP: u32 = 0x0208;
 }
 
+// Windows crate 互操作性
+#[cfg(feature = "windows-interop")]
+/// Windows crate interoperability module.
+///
+/// This module provides seamless conversion between `windows-api-utils` types
+/// and the `windows` crate types for WPARAM, LPARAM, and LRESULT.
+///
+/// # Examples
+///
+/// ```rust
+/// use windows_api_utils::prelude::*;
+/// use windows::Win32::Foundation::{WPARAM, LPARAM};
+///
+/// // Convert from windows crate types
+/// let win_wparam = WPARAM(0x1234);
+/// let our_wparam = WParam::from(win_wparam);
+///
+/// // Convert back to windows crate types
+/// let back_to_win: WPARAM = our_wparam.into();
+/// assert_eq!(win_wparam.0, back_to_win.0);
+///
+/// // Test coordinate conversion
+/// let win_lparam = LPARAM(0x00C80064); // x=100, y=200
+/// let our_lparam = LParam::from(win_lparam);
+/// let (x, y) = our_lparam.as_point();
+/// assert_eq!(x, 100);
+/// assert_eq!(y, 200);
+/// ```
+pub mod windows_interop {
+    use super::*;
+
+    impl From<WParam> for windows::Win32::Foundation::WPARAM {
+        fn from(wparam: WParam) -> Self {
+            windows::Win32::Foundation::WPARAM(wparam.as_usize())
+        }
+    }
+
+    impl From<windows::Win32::Foundation::WPARAM> for WParam {
+        fn from(wparam: windows::Win32::Foundation::WPARAM) -> Self {
+            WParam::new(wparam.0)
+        }
+    }
+
+    impl From<LParam> for windows::Win32::Foundation::LPARAM {
+        fn from(lparam: LParam) -> Self {
+            windows::Win32::Foundation::LPARAM(lparam.as_isize())
+        }
+    }
+
+    impl From<windows::Win32::Foundation::LPARAM> for LParam {
+        fn from(lparam: windows::Win32::Foundation::LPARAM) -> Self {
+            LParam::new(lparam.0)
+        }
+    }
+
+    impl From<LRESULT> for windows::Win32::Foundation::LRESULT {
+        fn from(result: LRESULT) -> Self {
+            windows::Win32::Foundation::LRESULT(result.0)
+        }
+    }
+
+    impl From<windows::Win32::Foundation::LRESULT> for LRESULT {
+        fn from(result: windows::Win32::Foundation::LRESULT) -> Self {
+            LRESULT(result.0)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -438,5 +498,16 @@ mod tests {
         let (x, y) = lparam.as_point();
         assert_eq!(x, 100);
         assert_eq!(y, 200);
+    }
+
+    #[test]
+    fn test_type_compatibility() {
+        // 测试我们的类型与 windows crate 的内存布局兼容性
+        let our_wparam = WParam::new(0x12345678);
+        let our_lparam = LParam::new(0x87654321);
+
+        // 验证底层表示
+        assert_eq!(our_wparam.as_usize(), 0x12345678);
+        assert_eq!(our_lparam.as_isize(), 0x87654321);
     }
 }

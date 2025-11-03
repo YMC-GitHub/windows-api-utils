@@ -14,6 +14,7 @@
 //! - **No-std support**: Core functionality available without std
 //! - **Feature Gating**: Enable only the functionality you need
 //! - **Serialization**: Optional serde support for message types
+//! - **Windows Interop**: Seamless compatibility with windows crate
 //!
 //! # Feature Flags
 //!
@@ -21,6 +22,7 @@
 //! - `bit-ops`: Enables bit manipulation utilities  
 //! - `messages`: Enables Windows message handling
 //! - `serde`: Enables serialization support for types
+//! - `windows-interop`: Enables seamless compatibility with windows crate
 //! - `full`: Enables all features
 //! - `minimal`: Disables all optional features (default: enabled)
 //!
@@ -48,6 +50,44 @@
 //! }
 //! ```
 //!
+//! ## Using with windows crate interop
+//!
+//! ```toml
+//! [dependencies]
+//! windows-api-utils = { version = "0.1", features = ["windows-interop"] }
+//! windows = "0.52"
+//! ```
+//!
+//! ```rust
+//! use windows_api_utils::prelude::*;
+//! use windows::Win32::Foundation::{WPARAM, LPARAM};
+//!
+//! // 完全兼容，无需转换！
+//! let win_wparam = WPARAM(0x1234);
+//! let our_wparam = WParam::from(win_wparam);
+//! let back_to_win: WPARAM = our_wparam.into();
+//!
+//! assert_eq!(win_wparam.0, back_to_win.0);
+//!
+//! // 坐标转换测试
+//! let win_lparam = LPARAM(0x00C80064); // x=100, y=200
+//! let our_lparam = LParam::from(win_lparam);
+//! let (x, y) = our_lparam.as_point();
+//! assert_eq!(x, 100);
+//! assert_eq!(y, 200);
+//!
+//! // from_point -> our_lparam -> win_lparam 完整流程测试
+//! let our_lparam_from_coords = LParam::from_point(300, 400);
+//! let win_lparam_from_our: LPARAM = our_lparam_from_coords.into();
+//! let (x_back, y_back) = our_lparam_from_coords.as_point();
+//! assert_eq!(x_back, 300);
+//! assert_eq!(y_back, 400);
+//!
+//! // 验证转换后的值是正确的坐标编码
+//! let expected_value = ((400 as u32) << 16) | (300 as u32);
+//! assert_eq!(win_lparam_from_our.0 as u32, expected_value);
+//! ```
+//!
 //! ## Using only coordinate features
 //!
 //! ```toml
@@ -71,8 +111,9 @@
 //! ```
 //!
 //! ```rust
-//! use windows_api_utils::{loword, hiword, make_long, BitUtils};
-//!
+//! # // 注意：这个测试需要 bit-ops 特性
+//! # use windows_api_utils::{loword, hiword, make_long, BitUtils};
+//! #
 //! let value = 0x12345678;
 //! let low = loword(value);  // 0x5678
 //! let high = hiword(value); // 0x1234
@@ -137,4 +178,8 @@ pub mod prelude {
         windows_messages, KeyEvent, KeyModifiers, LParam, MessageParser, MouseButton, MouseEvent,
         WParam, WindowMessage, LPARAM, LRESULT, WPARAM,
     };
+
+    // Windows interop 预导入
+    #[cfg(feature = "windows-interop")]
+    pub use crate::messages::windows_interop;
 }
