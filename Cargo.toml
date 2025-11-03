@@ -1,6 +1,6 @@
 [package]
 name = "windows-api-utils"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Windows API utilities for coordinate conversion, bit operations, and message parameter handling with feature gating"
 authors = ["YeMiancheng <ymc.github@gmail.com>"]
